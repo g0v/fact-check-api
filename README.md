@@ -2,6 +2,8 @@
 
 以 Cloudflare Workers、Hono 與 Vue SSR 建立的事實查核 API facade。這個 Worker 不再執行查核模型或 Cofacts pipeline，而是由 x402 付費閘門驗證付款，再透過 `FACT_CHECK_CORE` service binding 將請求轉送給獨立的 `fact-check-core` Worker。
 
+查核工作流核心`fact-check-core` Worker 專案原始碼位於：https://github.com/g0v/fact-check-core
+
 首頁 `/` 的表單仍使用免費的 `/api/demo` 入口；需要逐次付費的整合者使用 `/api/fact-check`。兩個入口最後都呼叫相同的 fact-check-core，但只有 `/api/fact-check` 會要求 x402 付款。
 
 ## 架構
