@@ -1,4 +1,4 @@
-import { generateJwt } from "@coinbase/cdp-sdk/auth";
+import { SignJWT, importJWK, importPKCS8 } from "jose";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { paymentMiddlewareFromConfig } from "@x402/hono";
 import { decodePaymentResponseHeader } from "@x402/core/http";
@@ -34,17 +34,44 @@ function isCdpFacilitatorUrl(value: string): boolean {
 function cdpAuthHeaders(apiKeyId: string, apiKeySecret: string, baseUrl: string) {
   const parsed = new URL(baseUrl);
   const basePath = parsed.pathname.replace(/\/+$/, "");
-  const authorization = async (method: "GET" | "POST", path: string) => ({
-    Authorization: `Bearer ${await generateJwt({
-      apiKeyId,
-      apiKeySecret,
-      requestMethod: method,
-      requestHost: parsed.host,
-      requestPath: path,
-    })}`,
-  });
-
   return async () => {
+    const alg = apiKeySecret.startsWith("-----BEGIN PRIVATE KEY-----") ? "ES256" : "EdDSA";
+    let key: CryptoKey | Uint8Array;
+    if (alg === "ES256") {
+      key = await importPKCS8(apiKeySecret, alg);
+    } else {
+      // CDP Ed25519 secret 為 32-byte seed 與 32-byte public key 串接後的 Base64。
+      const decoded = Buffer.from(apiKeySecret, "base64");
+      if (decoded.length !== 64) throw new Error("CDP Ed25519 金鑰格式無效。");
+      key = await importJWK(
+        {
+          kty: "OKP",
+          crv: "Ed25519",
+          d: decoded.subarray(0, 32).toString("base64url"),
+          x: decoded.subarray(32).toString("base64url"),
+        },
+        alg,
+      );
+    }
+    const authorization = async (method: "GET" | "POST", path: string) => {
+      const now = Math.floor(Date.now() / 1000);
+      const token = await new SignJWT({
+        sub: apiKeyId,
+        iss: "cdp",
+        uris: [`${method} ${parsed.host}${path}`],
+      })
+        .setProtectedHeader({
+          alg,
+          kid: apiKeyId,
+          typ: "JWT",
+          nonce: crypto.getRandomValues(Buffer.allocUnsafe(16)).toString("hex"),
+        })
+        .setIssuedAt(now)
+        .setNotBefore(now)
+        .setExpirationTime(now + 120)
+        .sign(key);
+      return { Authorization: `Bearer ${token}` };
+    };
     const [verify, settle, supported] = await Promise.all([
       authorization("POST", `${basePath}/verify`),
       authorization("POST", `${basePath}/settle`),

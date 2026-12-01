@@ -36,7 +36,7 @@ nonce claim 不提供 release：同一授權只能發起一次查核嘗試。地
 付費查核只接受 GET／POST；OPTIONS 預檢不進入付款流程。HEAD 一律回 `405 Method Not Allowed`，並附上 `Allow: GET, POST, OPTIONS`，不建立付款 middleware，也不呼叫 facilitator 或 core。Hono 會把 HEAD 分派給 GET handler，但保留原始請求方法，因此必須在進入 x402 SDK 前明確阻擋，避免 HEAD 未命中付款規則卻觸發查核。
 
 `x402.org` 公開 facilitator 的 EVM exact scheme 目前只支援 Base Sepolia。正式設定使用 Coinbase
-CDP；`generateJwt()` 會用 CDP Key ID／Secret 為 `supported`、`verify`、`settle`
+CDP；JWT 簽章使用 `jose`，以 CDP Key ID／Secret 為 `supported`、`verify`、`settle`
 分別產生綁定 method、host、path 的短效 JWT。CDP keys 不可缺一，也不可和固定
 `FACILITATOR_AUTH_TOKEN` 混用。generic facilitator 則使用標準 `HTTPFacilitatorClient`，並實際讀取
 `/supported`，不可再以設定值假裝 facilitator 支援某個網路。

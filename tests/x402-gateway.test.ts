@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi, afterEach } from "vite-plus/test";
+import { exportPKCS8, generateKeyPair, importJWK, jwtVerify } from "jose";
 import {
   decodePaymentRequiredHeader,
   decodePaymentResponseHeader,
@@ -149,18 +150,6 @@ function paymentHeader(
       },
     },
   });
-}
-
-function jwtClaims(request: Request) {
-  const authorization = request.headers.get("Authorization");
-  expect(authorization).toMatch(/^Bearer [^.]+\.[^.]+\.[^.]+$/);
-  const token = authorization!.slice("Bearer ".length);
-  return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as {
-    sub: string;
-    uris: string[];
-    iat: number;
-    exp: number;
-  };
 }
 
 describe("/api/fact-check x402 閘門", () => {
@@ -1030,53 +1019,79 @@ describe("/api/fact-check x402 閘門", () => {
     expect(required.resource.description).toContain("每次呼叫收取 $0.12 USDC");
   });
 
-  it("CDP facilitator 會為 supported、verify 與 settle 產生綁定路徑的短效 JWT", async () => {
-    const fetcher = facilitatorFetch();
-    vi.stubGlobal("fetch", fetcher);
-    const core = coreBinding(async () => Response.json({ ok: true }));
-    const cdpEnvironment = environment(core, {
-      FACILITATOR_URL: cdpFacilitatorUrl,
-      CDP_API_KEY_ID: cdpApiKeyId,
-      CDP_API_KEY_SECRET: cdpApiKeySecret,
-    });
-    const requiredResponse = await api.request("/fact-check?text=CDP", {}, cdpEnvironment);
-    const required = decodePaymentRequiredHeader(requiredResponse.headers.get("PAYMENT-REQUIRED")!);
-    const paidResponse = await api.request(
-      "/fact-check",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "PAYMENT-SIGNATURE": paymentHeader(required),
-        },
-        body: JSON.stringify({ text: "CDP JWT" }),
-      },
-      cdpEnvironment,
-    );
-
-    expect(requiredResponse.status).toBe(402);
-    expect(paidResponse.status).toBe(200);
-    const facilitatorRequests = fetcher.mock.calls.map(
-      ([input, init]) =>
-        new Request(input as string | URL | Request, init as RequestInit | undefined),
-    );
-    const expectedUris = new Map([
-      ["/platform/v2/x402/supported", "GET api.cdp.coinbase.com/platform/v2/x402/supported"],
-      ["/platform/v2/x402/verify", "POST api.cdp.coinbase.com/platform/v2/x402/verify"],
-      ["/platform/v2/x402/settle", "POST api.cdp.coinbase.com/platform/v2/x402/settle"],
-    ]);
-
-    for (const [path, expectedUri] of expectedUris) {
-      const request = facilitatorRequests.find(
-        (candidate) => new URL(candidate.url).pathname === path,
+  it.each(["EdDSA", "ES256"] as const)(
+    "CDP facilitator 以 %s 為 supported、verify 與 settle 簽發可驗證的短效 JWT",
+    async (algorithm) => {
+      const ecKeys =
+        algorithm === "ES256" ? await generateKeyPair("ES256", { extractable: true }) : undefined;
+      const secret = ecKeys ? await exportPKCS8(ecKeys.privateKey) : cdpApiKeySecret;
+      const publicKey =
+        ecKeys?.publicKey ??
+        (await importJWK(
+          {
+            kty: "OKP",
+            crv: "Ed25519",
+            x: Buffer.from(cdpApiKeySecret, "base64").subarray(32).toString("base64url"),
+          },
+          "EdDSA",
+        ));
+      const fetcher = facilitatorFetch();
+      vi.stubGlobal("fetch", fetcher);
+      const core = coreBinding(async () => Response.json({ ok: true }));
+      const cdpEnvironment = environment(core, {
+        FACILITATOR_URL: cdpFacilitatorUrl,
+        CDP_API_KEY_ID: cdpApiKeyId,
+        CDP_API_KEY_SECRET: secret,
+      });
+      const requiredResponse = await api.request("/fact-check?text=CDP", {}, cdpEnvironment);
+      const required = decodePaymentRequiredHeader(
+        requiredResponse.headers.get("PAYMENT-REQUIRED")!,
       );
-      expect(request).toBeDefined();
-      const claims = jwtClaims(request!);
-      expect(claims.sub).toBe(cdpApiKeyId);
-      expect(claims.uris).toEqual([expectedUri]);
-      expect(claims.exp - claims.iat).toBe(120);
-    }
-  });
+      const paidResponse = await api.request(
+        "/fact-check",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "PAYMENT-SIGNATURE": paymentHeader(required),
+          },
+          body: JSON.stringify({ text: "CDP JWT" }),
+        },
+        cdpEnvironment,
+      );
+
+      expect(requiredResponse.status).toBe(402);
+      expect(paidResponse.status).toBe(200);
+      const facilitatorRequests = fetcher.mock.calls.map(
+        ([input, init]) =>
+          new Request(input as string | URL | Request, init as RequestInit | undefined),
+      );
+      const expectedUris = new Map([
+        ["/platform/v2/x402/supported", "GET api.cdp.coinbase.com/platform/v2/x402/supported"],
+        ["/platform/v2/x402/verify", "POST api.cdp.coinbase.com/platform/v2/x402/verify"],
+        ["/platform/v2/x402/settle", "POST api.cdp.coinbase.com/platform/v2/x402/settle"],
+      ]);
+
+      for (const [path, expectedUri] of expectedUris) {
+        const request = facilitatorRequests.find(
+          (candidate) => new URL(candidate.url).pathname === path,
+        );
+        expect(request).toBeDefined();
+        const token = request!.headers.get("Authorization")!.slice("Bearer ".length);
+        const { payload: claims, protectedHeader } = await jwtVerify(token, publicKey, {
+          issuer: "cdp",
+          subject: cdpApiKeyId,
+          algorithms: [algorithm],
+        });
+        expect(claims.uris).toEqual([expectedUri]);
+        expect(claims.exp! - claims.iat!).toBe(120);
+        expect(claims.nbf).toBe(claims.iat);
+        expect(protectedHeader.kid).toBe(cdpApiKeyId);
+        expect(protectedHeader.typ).toBe("JWT");
+        expect(protectedHeader.nonce).toMatch(/^[0-9a-f]{32}$/);
+      }
+    },
+  );
 
   it("固定 facilitator token 只以 Bearer header 傳給 generic facilitator", async () => {
     const fetcher = facilitatorFetch();

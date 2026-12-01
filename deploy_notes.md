@@ -48,7 +48,7 @@ CDP facilitator 使用的是 server-to-server **Secret API Key**。本專案不�
 | `id`              | `CDP_API_KEY_ID`       |
 | `privateKey`      | `CDP_API_KEY_SECRET`   |
 
-這兩個值必須來自**同一把 key**並成對設定。程式會用 `@coinbase/cdp-sdk` 即時產生綁定 `supported`、`verify`、`settle` 請求的短效 JWT；不要自行建立一個 JWT 再存成長期 Secret。
+這兩個值必須來自**同一把 key**並成對設定。程式會即時產生綁定 `supported`、`verify`、`settle` 請求的短效 JWT，支援 Ed25519 與 PKCS#8 P-256 金鑰；不要自行建立一個 JWT 再存成長期 Secret。
 
 ## 三、把 Secret 安全送進 Cloudflare
 

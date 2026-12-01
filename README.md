@@ -26,7 +26,7 @@
 
 ## 快速開始
 
-需要 Node.js、npm、Vite+（`vp`）與 Cloudflare 帳號。查核模型憑證由 fact-check-core 管理，本 repo 不需要 OpenRouter API key 或 Workers AI binding。
+需要 Node.js 22.18+／24.11+／26+（依 `package.json` 的支援範圍）、npm、Vite+（`vp`）與 Cloudflare 帳號。查核模型憑證由 fact-check-core 管理，本 repo 不需要 OpenRouter API key 或 Workers AI binding。
 
 操作文件：
 
@@ -98,10 +98,10 @@ const result = await response.json();
 
 ## x402 付款
 
-付費端點使用維護中的 `@x402/hono`（目前 `2.28.0`）搭配 `@x402/core`、`@x402/evm`。
-Coinbase CDP 認證使用官方 `@coinbase/cdp-sdk` 的 `generateJwt()`，為
-`supported`、`verify`、`settle` 各自產生綁定 HTTP method、host 與 path 的短效 JWT；不會把 CDP
-API Key Secret 直接送到 facilitator。
+付費端點使用維護中的 `@x402/hono`（目前 `2.29.0`）搭配 `@x402/core`、`@x402/evm`。
+Coinbase CDP 認證使用 `jose`，依 CDP 規格為
+`supported`、`verify`、`settle` 各自簽發綁定 HTTP method、host 與 path 的 120 秒 JWT，
+支援 Ed25519 與 PKCS#8 P-256 金鑰；不會把 CDP API Key Secret 直接送到 facilitator。
 
 付款流程：
 
@@ -162,7 +162,7 @@ npx wrangler secret put CDP_API_KEY_SECRET
 ```
 
 兩個 CDP 值必須成對設定，且不可與 `FACILITATOR_AUTH_TOKEN` 混用。後者只適用於明確提供固定
-Bearer token 的其他 facilitator。middleware 會透過 Coinbase 官方 SDK 即時產生約兩分鐘有效、
+Bearer token 的其他 facilitator。middleware 會即時產生約兩分鐘有效、
 綁定個別 facilitator 路徑的 JWT；`FACILITATOR_AUTH_TOKEN` 不是拿來保存這種短效 CDP JWT。
 
 ### 核心錯誤與結算風險
