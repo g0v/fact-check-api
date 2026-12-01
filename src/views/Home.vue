@@ -383,6 +383,12 @@ const verdicts = [
               >https://github.com/g0v/fact-check-core</a
             >
           </p>
+          <p>
+            <strong>前端專案原始碼：</strong><br />
+            <a class="text-link" href="https://github.com/g0v/fact-check-api"
+              >https://github.com/g0v/fact-check-api</a
+            >
+          </p>
           <h3>設定 facilitator 與 core binding</h3>
           <p>
             本專案以 Cloudflare Workers、Hono 與 <code>@x402/hono</code> 執行。維運者需設定
