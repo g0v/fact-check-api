@@ -363,7 +363,27 @@ const verdicts = [
 
         <section id="self-host" class="doc-section self-host" aria-labelledby="self-host-title">
           <p class="section-number">06 / 自行架設</p>
-          <h2 id="self-host-title">設定 facilitator 與 core binding</h2>
+          <h2 id="self-host-title">自己搭建事實查核</h2>
+          <h3>API 串接與開源部署</h3>
+          <p>
+            為平衡營運成本，讓事實查核 API 能夠持續提供服務，我們採用 Cloudflare x402 建立付費閘門。
+          </p>
+          <p>
+            如果您希望在自己的網站或應用程式中整合事實查核功能，除了直接串接我們提供的
+            API，也可以將我們的原始程式碼整合至自己的後端系統，自行部署。採用此方式，您可以使用自己的
+            Token 與運算資源，無須支付我們的 API 使用費。
+          </p>
+          <p>
+            本專案採用 MIT
+            開源授權，歡迎自由參考、Fork、修改及再利用，讓事實查核功能能在更多元的應用場景中發揮價值。
+          </p>
+          <p>
+            <strong>Worker 專案原始碼：</strong><br />
+            <a class="text-link" href="https://github.com/g0v/fact-check-core"
+              >https://github.com/g0v/fact-check-core</a
+            >
+          </p>
+          <h3>設定 facilitator 與 core binding</h3>
           <p>
             本專案以 Cloudflare Workers、Hono 與 <code>@x402/hono</code> 執行。維運者需設定
             <code>PAY_TO</code>、<code>X402_NETWORK</code>、<code>X402_PRICE</code> 與
