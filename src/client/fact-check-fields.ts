@@ -25,7 +25,7 @@ const fields: Record<string, FieldInfo> = {
   factuality: {
     label: "證據支持程度",
     description:
-      "0～1 的原始值，表示證據支持主張的程度，不是主張為真的機率。無證據時的 0.5 表示無法判定；null 表示沒有產生分數。",
+      "0～1 的原始值，表示證據支持主張的程度，不是主張為真的機率。null 表示沒有產生分數。",
   },
   confidence: {
     label: "判斷信心",
