@@ -25,10 +25,7 @@ import NavBar from "../components/NavBar.vue";
             上游 API 相對比較複雜，傳回的主要是原始查核資料。本 API
             的特色是便利性，使用者傳入待查核文字和網址（可選），除了相關查核原始資料外，可以直接取得：
           </p>
-          <p>
-            <strong>支持度（0～1）</strong
-            >：表示證據支持主張的程度。它不是主張為真的機率；無證據時的 0.5 表示無法判定。
-          </p>
+          <p><strong>支持度（0～1）</strong>：表示證據支持主張的程度。它不是主張為真的機率。</p>
           <p>
             <strong>信心（0～1）</strong
             >：表示判斷所依據的證據是否充分、可靠且一致。應與支持度一起閱讀。
@@ -49,7 +46,7 @@ import NavBar from "../components/NavBar.vue";
         </summary>
         <div class="faq-answer">
           <p>
-            查無可用證據時，結果是依模型的常識推估，信心最高為 0.5；請看
+            查無可用證據時，若結果是依常識推估，信心最高為 0.5；請看
             <code>feedback</code> 了解判斷依據。<code>verdict</code> 為
             <code>insufficient_evidence</code> 才表示證據不足、無法判定。
           </p>
