@@ -12,8 +12,6 @@ export function factualityText(factuality: number, verdict: string): string {
   if (verdict === "insufficient_evidence") return "此陳述依查核資料無法判定";
   if (factuality >= 0.8) return "此陳述為真";
   if (factuality >= 0.6) return "此陳述大致為真";
-  // 0.5 整是「無法判定」的慣用值，不落入真偽參半。
-  if (factuality === 0.5) return "此陳述依查核資料無法判定";
   if (factuality > 0.35) return "此陳述真偽參半";
   if (factuality > 0.2) return "此陳述大致為假";
   return "此陳述為假";

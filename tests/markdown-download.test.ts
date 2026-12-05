@@ -85,6 +85,22 @@ describe("查核結果 Markdown 下載", () => {
     expect(createFactCheckMarkdown({ status: "error", message: "錯誤" })).toBeNull();
   });
 
+  it.each([
+    ["mixed", "不大肯定，此陳述真偽參半"],
+    ["insufficient_evidence", "不大肯定，此陳述依查核資料無法判定"],
+  ])("factuality 與 confidence 皆為 0.5 時，下載依 %s 保留判斷差異", (verdict, assessment) => {
+    const markdown = createFactCheckMarkdown({
+      ...result,
+      factuality: 0.5,
+      confidence: 0.5,
+      verdict,
+      related_checks: [],
+      meta: { ...result.meta, no_relevant_evidence: true },
+    });
+    expect(markdown).toContain(`- 綜合評估：${assessment}`);
+    if (verdict === "mixed") expect(markdown).not.toContain("此陳述依查核資料無法判定");
+  });
+
   it("優先以 request ID 命名，缺少時使用 UTC 時間", () => {
     expect(factCheckMarkdownFilename(result)).toBe("fact-check-test-request-id.md");
     expect(
