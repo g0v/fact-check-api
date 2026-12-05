@@ -1,8 +1,9 @@
 import { Hono } from "hono";
 import HomeView from "./views/Home.vue";
 import AboutView from "./views/About.vue";
+import FaqView from "./views/Faq.vue";
 import { renderPage } from "./ssr/render";
-import { headForHome, headForAbout } from "./ssr/heads";
+import { headForHome, headForAbout, headForFaq } from "./ssr/heads";
 import { api } from "./api";
 export { RateLimiterDO } from "./api/services/rate-limiter-do";
 export { PaymentClaimDO } from "./api/services/payment-claim-do";
@@ -38,6 +39,12 @@ app.get("/", async (c) => {
 app.get("/about", async (c) => {
   const origin = new URL(c.req.url).origin;
   const html = await renderPage(AboutView, {}, headForAbout(origin));
+  return c.html(html);
+});
+
+app.get("/faq", async (c) => {
+  const origin = new URL(c.req.url).origin;
+  const html = await renderPage(FaqView, {}, headForFaq(origin));
   return c.html(html);
 });
 

@@ -189,6 +189,8 @@ x402 middleware 先 verify，再執行 handler；SDK 對 handler 回應 `>=400` 
 
 首頁保留查核表單與查核結果呈現；說明區明確標示 `/api/fact-check` 是每次 0.05 USDC 的 x402 付費 API，並提供免費 `/api/demo` 入口。表單繼續送往 `/api/demo`，不會在沒有錢包付款流程的情況下阻斷一般使用者。
 
+常見問題頁面 `/faq` 說明本服務與 Cofacts API 的差異、支持度與信心的意義，以及查無相關證據時的結果判讀。各頁導覽列皆提供 FAQ 入口，手機版直接顯示並可換行；問答支援鍵盤展開／收合，不需 JavaScript。
+
 ```bash
 vp run dev
 vp run check

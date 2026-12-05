@@ -46,6 +46,17 @@ export function headForAbout(origin: string): HeadConfig {
   };
 }
 
+export function headForFaq(origin: string): HeadConfig {
+  const title = `常見問題 FAQ — ${SITE_NAME}`;
+  const description =
+    "了解 Fact Check API 與 Cofacts API 的差異、支持度與信心的意義，以及查無相關證據時如何判讀查核結果。";
+  return {
+    title,
+    description,
+    meta: buildOg(title, description, `${origin}/faq`),
+  };
+}
+
 export function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")
