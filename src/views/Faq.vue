@@ -16,7 +16,7 @@ import NavBar from "../components/NavBar.vue";
       <details class="faq-item" name="faq">
         <summary>
           <span class="faq-question">
-            Q1：既然 Cofacts 真的假的已經有 API，為什麼需要下游另建一個 API？
+            Q1：既然「Cofacts 真的假的」已經有 API，為什麼需要下游另建一個 API？
           </span>
           <span class="faq-toggle" aria-hidden="true">+</span>
         </summary>
@@ -35,7 +35,9 @@ import NavBar from "../components/NavBar.vue";
           </p>
           <p>
             當然歡迎大家直接串接「Cofacts 真的假的」的 API，可閱讀
-            <a href="https://api.cofacts.tw/">Cofacts 上游 API 說明文件</a>。
+            <a href="https://api.cofacts.tw/" target="_blank" rel="noopener noreferrer"
+              >Cofacts 上游 API 說明文件</a
+            >。
           </p>
         </div>
       </details>
