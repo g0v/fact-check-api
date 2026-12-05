@@ -203,10 +203,15 @@ const verdicts = [
           <p class="section-number">03 / 讀懂回應</p>
           <h2 id="response-title">判斷結果，也保留證據脈絡</h2>
           <p>
-            以下是「證據不足」的格式示例，並非對範例主張的實際查核結果。<code>completed</code>
-            表示流程完成，仍可能得到 <code>insufficient_evidence</code>。
+            以下是「查無可用證據、依常識推估」的格式示例，並非對範例主張的實際查核結果。
+            <code>completed</code> 表示流程完成，不代表已取得充分證據。
           </p>
-          <div class="code-heading"><span>回應示例 · 證據不足</span><span>JSON</span></div>
+          <p>
+            查無可用證據時，若結果是依常識推估，<code>confidence</code> 最高為 0.5。請看
+            <code>feedback</code> 了解判斷依據。<code>verdict</code> 為
+            <code>insufficient_evidence</code> 才表示證據不足、無法判定。
+          </p>
+          <div class="code-heading"><span>回應示例 · 常識推估</span><span>JSON</span></div>
           <pre
             class="response-code"
             tabindex="0"
@@ -215,9 +220,7 @@ const verdicts = [
           <dl class="field-list">
             <div>
               <dt><code>factuality</code></dt>
-              <dd>
-                0～1，表示證據支持主張的程度。它不是主張為真的機率；無證據時的 0.5 表示無法判定。
-              </dd>
+              <dd>0～1，表示證據支持主張的程度。它不是主張為真的機率。</dd>
             </div>
             <div>
               <dt><code>confidence</code></dt>

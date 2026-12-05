@@ -57,7 +57,7 @@ describe("支持度與信心的文字分級", () => {
     [0.79, "此陳述大致為真"],
     [0.6, "此陳述大致為真"],
     [0.59, "此陳述真偽參半"],
-    [0.5, "此陳述依查核資料無法判定"],
+    [0.5, "此陳述真偽參半"],
     [0.36, "此陳述真偽參半"],
     [0.35, "此陳述大致為假"],
     [0.21, "此陳述大致為假"],
@@ -164,8 +164,20 @@ describe("結果欄摘要版面（SSR，不使用瀏覽器自動化）", () => {
     expect(html).toContain("查核回覆");
   });
 
-  it("沒有相關查核來源時如實說明", async () => {
-    const html = await render({ ...responseData, related_checks: [] });
+  it.each([
+    ["mixed", "不大肯定，此陳述真偽參半"],
+    ["insufficient_evidence", "不大肯定，此陳述依查核資料無法判定"],
+  ])("沒有相關來源且 factuality 為 0.5 時，依 %s 呈現摘要", async (verdict, assessment) => {
+    const html = await render({
+      ...responseData,
+      factuality: 0.5,
+      confidence: 0.5,
+      verdict,
+      related_checks: [],
+      meta: { ...responseData.meta, no_relevant_evidence: true },
+    });
+    expect(html).toContain(assessment);
+    if (verdict === "mixed") expect(html).not.toContain("此陳述依查核資料無法判定");
     expect(html).toContain("本次沒有取得相關查核來源");
     expect(html).not.toContain("查核來源完整欄位");
   });
