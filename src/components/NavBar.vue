@@ -13,6 +13,12 @@ defineProps<{ current?: string }>();
         >API 文件</a
       >
       <a
+        href="/faq"
+        :class="{ active: current === 'faq' }"
+        :aria-current="current === 'faq' ? 'page' : undefined"
+        >FAQ</a
+      >
+      <a
         href="/about"
         :class="{ active: current === 'about' }"
         :aria-current="current === 'about' ? 'page' : undefined"

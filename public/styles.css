@@ -76,6 +76,7 @@ p {
 }
 .navbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 2rem;
@@ -108,11 +109,13 @@ p {
 }
 .nav-links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1.6rem;
   font-size: 0.85rem;
 }
 .nav-links a {
+  white-space: nowrap;
   color: var(--muted);
 }
 .nav-links a.active,
@@ -127,6 +130,77 @@ p {
   max-width: 720px;
   margin: 3rem auto;
   padding: 0 1.5rem;
+}
+.faq-page {
+  max-width: 816px;
+}
+.faq-header {
+  margin-bottom: 2rem;
+}
+.faq-header .eyebrow {
+  margin-bottom: 0.5rem;
+}
+.faq-header h1 {
+  width: fit-content;
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 0.4rem;
+  margin-bottom: 1rem;
+  font-size: clamp(2rem, 5vw, 2.5rem);
+  line-height: 1.4;
+}
+.faq-header > p:last-child {
+  color: var(--muted);
+}
+.faq-list {
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  background: white;
+  box-shadow: 0 10px 28px -12px rgb(33 60 52 / 12%);
+}
+.faq-item + .faq-item {
+  border-top: 1px solid var(--border);
+}
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  font-size: 1.1rem;
+  list-style: none;
+}
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+.faq-item summary:focus-visible {
+  outline-offset: -6px;
+  border-radius: 1rem;
+}
+.faq-question {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.faq-toggle {
+  display: grid;
+  flex: 0 0 1.75rem;
+  place-items: center;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.faq-item[open] .faq-toggle {
+  transform: rotate(45deg);
+}
+.faq-answer {
+  padding: 0 clamp(1rem, 4vw, 1.5rem) clamp(1rem, 4vw, 1.5rem);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.faq-answer > :last-child {
+  margin-bottom: 0;
 }
 .docs-page {
   max-width: 1248px;
@@ -782,7 +856,8 @@ p.form-error {
   .navbar {
     padding: 1rem 1.25rem;
     gap: 1rem;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: flex-start;
   }
   .nav-links {
     gap: 1rem;
