@@ -25,6 +25,31 @@ const getExample = `curl --get ${shellEndpoint} \\
 const urlExample = `curl --get ${shellEndpoint} \\
   --data-urlencode 'text=${claim}' \\
   --data-urlencode 'url=https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=A0000001'`;
+const paymentClientExample = `import { wrapFetchWithPaymentFromConfig } from "@x402/fetch";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
+import { privateKeyToAccount } from "viem/accounts";
+
+const key = process.env.X402_TEST_WALLET_KEY;
+if (!key) throw new Error("請設定 Base Sepolia 測試錢包的私鑰");
+
+const paidFetch = wrapFetchWithPaymentFromConfig(fetch, {
+  schemes: [
+    {
+      network: "eip155:84532",
+      client: new ExactEvmScheme(privateKeyToAccount(key)),
+    },
+  ],
+  spendControls: { maxAmountPerPayment: "$0.05" },
+});
+
+const endpoint = process.env.FACT_CHECK_URL ?? "http://localhost:8787/api/fact-check";
+const response = await paidFetch(endpoint, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ text: "臺灣目前有六個直轄市。" }),
+});
+if (!response.ok) throw new Error("查核失敗：HTTP " + response.status);
+console.log(await response.json());`;
 const responseExample = JSON.stringify(
   {
     text: claim,
@@ -357,6 +382,23 @@ const verdicts = [
               </div>
             </li>
           </ol>
+          <h3>Node.js 付款範例（Base Sepolia）</h3>
+          <p>
+            先啟動使用 Base Sepolia 的本機服務，並準備有測試 USDC 的測試錢包。執行
+            <code>npm install @x402/fetch@2.29.0 @x402/evm@2.29.0 viem</code>， 將下方程式存成
+            <code>fact-check.mjs</code>。在伺服器環境設定 <code>X402_TEST_WALLET_KEY</code> 後，以
+            <code>node fact-check.mjs</code> 執行。 服務網址不同時，可設定完整的
+            <code>FACT_CHECK_URL</code>。
+          </p>
+          <p>
+            客戶端會讀取初次回應的 <code>PAYMENT-REQUIRED</code>，簽章後附上
+            <code>PAYMENT-SIGNATURE</code> 重試同一筆請求。請將私鑰留在伺服器環境變數。
+          </p>
+          <div class="code-heading"><span>Base Sepolia 付費查核</span><span>JavaScript</span></div>
+          <pre
+            tabindex="0"
+            aria-label="x402 Node.js 付款範例"
+          ><code>{{ paymentClientExample }}</code></pre>
           <p class="note">
             x402 沒有 JWT cookie 通行證；每個付費 API 請求都要 verify。core 回
             <code>&gt;=400</code> 或 fetch 失敗轉 502 時不結算；core 回 2xx
