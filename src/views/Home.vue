@@ -25,24 +25,25 @@ const getExample = `curl --get ${shellEndpoint} \\
 const urlExample = `curl --get ${shellEndpoint} \\
   --data-urlencode 'text=${claim}' \\
   --data-urlencode 'url=https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=A0000001'`;
-const paymentClientExample = `import { wrapFetchWithPaymentFromConfig } from "@x402/fetch";
+const paymentClientExample = (network: string, walletKeyName: string, endpointExpression: string) =>
+  `import { wrapFetchWithPaymentFromConfig } from "@x402/fetch";
 import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { privateKeyToAccount } from "viem/accounts";
 
-const key = process.env.X402_TEST_WALLET_KEY;
-if (!key) throw new Error("請設定 Base Sepolia 測試錢包的私鑰");
+const key = process.env.${walletKeyName};
+if (!key) throw new Error("請設定 ${walletKeyName} 環境變數");
 
 const paidFetch = wrapFetchWithPaymentFromConfig(fetch, {
   schemes: [
     {
-      network: "eip155:84532",
+      network: "${network}",
       client: new ExactEvmScheme(privateKeyToAccount(key)),
     },
   ],
   spendControls: { maxAmountPerPayment: "$0.05" },
 });
 
-const endpoint = process.env.FACT_CHECK_URL ?? "http://localhost:8787/api/fact-check";
+const endpoint = ${endpointExpression};
 const response = await paidFetch(endpoint, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
@@ -50,6 +51,16 @@ const response = await paidFetch(endpoint, {
 });
 if (!response.ok) throw new Error("查核失敗：HTTP " + response.status);
 console.log(await response.json());`;
+const mainnetPaymentExample = paymentClientExample(
+  "eip155:8453",
+  "X402_MAINNET_WALLET_KEY",
+  '"https://check.vtaiwan.tw/api/fact-check"',
+);
+const testnetPaymentExample = paymentClientExample(
+  "eip155:84532",
+  "X402_TEST_WALLET_KEY",
+  'process.env.FACT_CHECK_URL ?? "http://localhost:5173/api/fact-check"',
+);
 const responseExample = JSON.stringify(
   {
     text: claim,
@@ -382,23 +393,54 @@ const verdicts = [
               </div>
             </li>
           </ol>
+          <h3>Node.js 付款範例（Base 主網）</h3>
+          <div class="callout">
+            <strong>真實扣款：這不是測試。</strong>
+            <p>
+              程式會自動簽署付款，不會再詢問確認。付款成功結算時會從錢包扣除真實 USDC， 每筆上限為
+              0.05 USDC。每次重新執行都可能再次扣款；若付款結果不明，請先確認再重試。
+            </p>
+          </div>
+          <p>
+            這個範例直接呼叫
+            <code>https://check.vtaiwan.tw/api/fact-check</code>，不必下載或自行架設專案。
+            請準備持有 Base 主網 USDC 的專用錢包，並只在執行 Node.js 的環境設定
+            <code>X402_MAINNET_WALLET_KEY</code>。勿把私鑰放進程式碼或瀏覽器。
+          </p>
+          <p>
+            在自己的 Node.js 專案目錄執行
+            <code>npm install @x402/fetch@2.29.0 @x402/evm@2.29.0 viem</code>，將程式存成
+            <code>fact-check-mainnet.mjs</code>，確認同意付費後再執行
+            <code>node fact-check-mainnet.mjs</code>。
+          </p>
+          <div class="code-heading"><span>Base 主網付費查核</span><span>JavaScript</span></div>
+          <pre
+            tabindex="0"
+            aria-label="x402 Node.js Base 主網付款範例"
+          ><code>{{ mainnetPaymentExample }}</code></pre>
           <h3>Node.js 付款範例（Base Sepolia）</h3>
           <p>
-            先啟動使用 Base Sepolia 的本機服務，並準備有測試 USDC 的測試錢包。執行
-            <code>npm install @x402/fetch@2.29.0 @x402/evm@2.29.0 viem</code>， 將下方程式存成
-            <code>fact-check.mjs</code>。在伺服器環境設定 <code>X402_TEST_WALLET_KEY</code> 後，以
-            <code>node fact-check.mjs</code> 執行。 服務網址不同時，可設定完整的
-            <code>FACT_CHECK_URL</code>。
+            依照<a href="https://github.com/g0v/fact-check-api/blob/main/local_test.md"
+              >本機測試指南</a
+            >
+            設定 Base Sepolia 後，執行 <code>vp run dev</code>，並準備有測試 USDC 的測試錢包。 執行
+            <code>npm install @x402/fetch@2.29.0 @x402/evm@2.29.0 viem</code>，將下方程式存成
+            <code>fact-check.mjs</code>。在執行 Node.js 的環境設定
+            <code>X402_TEST_WALLET_KEY</code> 後，執行
+            <code>node fact-check.mjs</code>。若開發伺服器顯示的網址不是
+            <code>http://localhost:5173</code>，請將 <code>FACT_CHECK_URL</code> 設為該服務完整的
+            <code>/api/fact-check</code> 網址。
           </p>
           <p>
             客戶端會讀取初次回應的 <code>PAYMENT-REQUIRED</code>，簽章後附上
-            <code>PAYMENT-SIGNATURE</code> 重試同一筆請求。請將私鑰留在伺服器環境變數。
+            <code>PAYMENT-SIGNATURE</code> 重試同一筆請求，每筆上限為 0.05 測試
+            USDC。請只使用測試錢包，並將私鑰留在伺服器環境變數。
           </p>
           <div class="code-heading"><span>Base Sepolia 付費查核</span><span>JavaScript</span></div>
           <pre
             tabindex="0"
-            aria-label="x402 Node.js 付款範例"
-          ><code>{{ paymentClientExample }}</code></pre>
+            aria-label="x402 Node.js Base Sepolia 測試付款範例"
+          ><code>{{ testnetPaymentExample }}</code></pre>
           <p class="note">
             x402 沒有 JWT cookie 通行證；每個付費 API 請求都要 verify。core 回
             <code>&gt;=400</code> 或 fetch 失敗轉 502 時不結算；core 回 2xx
