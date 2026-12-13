@@ -47,7 +47,7 @@ facilitator 回非 JSON 錯誤本文或回應不符合 schema 時，SDK 會把�
 
 ## 選用 Nano 付款
 
-`middleware/nano.ts` 提供 Nano（XNO）第二種付款 scheme，只在設定 `NANO_*` 時啟用，未設定時 `nanoConfiguration()` 回 `undefined`，x402 流程不變。順序為 `HMAC 訂單驗證 → block_info 驗證 → nano:block:<hash> 原子占位（PaymentClaimDO /reserve）→ core → 失敗時 /release`。訂單為 HMAC-SHA256 簽章的 JSON（網域標籤 `fact-check-api:nano-order:v1`），內含凍結的 raw 報價、收款地址與到期時間；claim key 前綴 `nano:block:` 與 EIP-3009 的 `eip3009:` 分開。`NANO_RPC_URL` 預設只允許公開 HTTPS 主機且 `redirect: "manual"`，`NANO_RPC_ALLOW_PRIVATE=true` 才放寬。所有金額以 BigInt raw 計算。
+`middleware/nano.ts` 提供 Nano（XNO）第二種付款 scheme，只在設定 `NANO_*` 時啟用，未設定時 `nanoConfiguration()` 回 `undefined`，x402 流程不變。順序為 `HMAC 訂單驗證 → block_info 驗證 → nano:block:<hash> 原子占位（PaymentClaimDO /reserve）→ core → 失敗時 /release`。失敗（core `>=400`、拋例外或逾時）後可在兌換期限（簽發後 58 分鐘，`NANO_REDEEM_WINDOW_MS`）內以同一 block 重試；claim TTL 為兌換期限後 60 秒。訂單為 HMAC-SHA256 簽章的 JSON（網域標籤 `fact-check-api:nano-order:v1`），內含凍結的 raw 報價、收款地址與到期時間；claim key 前綴 `nano:block:` 與 EIP-3009 的 `eip3009:` 分開。`NANO_RPC_URL` 預設只允許公開 HTTPS 主機且 `redirect: "manual"`，`NANO_RPC_ALLOW_PRIVATE=true` 才放寬。所有金額以 BigInt raw 計算。
 
 ## core proxy
 

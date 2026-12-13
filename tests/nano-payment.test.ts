@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { api } from "../src/api";
-import { parseXnoToRaw, NANO_ORDER_TTL_MS } from "../src/api/middleware/nano";
+import {
+  parseXnoToRaw,
+  NANO_ORDER_TTL_MS,
+  NANO_REDEEM_WINDOW_MS,
+} from "../src/api/middleware/nano";
 import type { ApiBindings, ServiceBindingLike } from "../src/api/types/fact-check";
 import { paymentClaimNamespace } from "./fixtures/payment-claim";
 
@@ -95,6 +99,7 @@ type Challenge = {
   account: string;
   amount: string;
   expiresAt: number;
+  redeemBy: number;
   order: string;
   uri: string;
 };
@@ -168,6 +173,7 @@ describe("Nano 付款 scheme", () => {
       expect(BigInt(order.amount) < price + 2n * 10n ** 12n).toBe(true);
       expect(order.uri).toBe(`nano:${receiveAddress}?amount=${order.amount}`);
       expect(order.expiresAt - Date.now()).toBeLessThanOrEqual(NANO_ORDER_TTL_MS);
+      expect(order.redeemBy - order.expiresAt).toBe(NANO_REDEEM_WINDOW_MS - NANO_ORDER_TTL_MS);
     }
     expect(first.amount).not.toBe(second.amount);
     const preflight = await api.request("/fact-check", { method: "OPTIONS" }, env);
@@ -259,7 +265,7 @@ describe("Nano 付款 scheme", () => {
     expect((await pay(repriced, order.order, blockA)).status).toBe(200);
   });
 
-  it("竄改、換金鑰、換收款地址或過期的訂單回 400，不呼叫節點或 core", async () => {
+  it("竄改、換金鑰、換收款地址或超過兌換期限的訂單回 400，不呼叫節點或 core", async () => {
     const blocks = new Map<string, Block>();
     const fetcher = networkFetch(blocks);
     vi.stubGlobal("fetch", fetcher);
@@ -283,7 +289,7 @@ describe("Nano 付款 scheme", () => {
       expect(await response.json()).toMatchObject({ error: "INVALID_PAYMENT" });
     }
     const now = Date.now();
-    vi.spyOn(Date, "now").mockReturnValue(now + NANO_ORDER_TTL_MS + 1);
+    vi.spyOn(Date, "now").mockReturnValue(now + NANO_REDEEM_WINDOW_MS + 1);
     expect((await pay(env, order.order, blockA)).status).toBe(400);
     expect(fetcher.mock.calls.some(([input]) => String(input).startsWith(rpcUrl))).toBe(false);
     expect(core.fetch).not.toHaveBeenCalled();
@@ -346,6 +352,61 @@ describe("Nano 付款 scheme", () => {
     fail = false;
     expect((await pay(env, order.order, blockA)).status).toBe(200);
     expect((await pay(env, order.order, blockA)).status).toBe(409);
+  });
+
+  it("付款確認後 core 拋例外，以相同付款證明重試成功，之後不能再次支付", async () => {
+    const blocks = new Map<string, Block>();
+    vi.stubGlobal("fetch", networkFetch(blocks));
+    let fail = true;
+    const core = coreBinding(async () => {
+      if (fail) throw new Error("core 逾時");
+      return Response.json({ ok: true });
+    });
+    const env = environment(core);
+    const order = await challenge(env);
+    blocks.set(blockA, { amount: order.amount });
+    const failed = await pay(env, order.order, blockA);
+    expect(failed.status).toBeGreaterThanOrEqual(500);
+    expect(failed.headers.has("NANO-PAYMENT-RESPONSE")).toBe(false);
+    fail = false;
+    const retried = await pay(env, order.order, blockA);
+    expect(retried.status).toBe(200);
+    expect(retried.headers.has("NANO-PAYMENT-RESPONSE")).toBe(true);
+    expect((await pay(env, order.order, blockA)).status).toBe(409);
+    expect(core.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("付款期限過後、兌換期限內，已付款 block 仍可重試；超過兌換期限則拒絕", async () => {
+    const blocks = new Map<string, Block>();
+    vi.stubGlobal("fetch", networkFetch(blocks));
+    let fail = true;
+    const core = coreBinding(async () =>
+      fail ? Response.json({ error: "busy" }, { status: 502 }) : Response.json({ ok: true }),
+    );
+    const namespace = paymentClaimNamespace();
+    const env = environment(core, { PAYMENT_CLAIM_DO: namespace });
+    const order = await challenge(env);
+    blocks.set(blockA, { amount: order.amount });
+    blocks.set(blockB, { amount: order.amount });
+    expect((await pay(env, order.order, blockA)).status).toBe(502);
+    expect((await pay(env, order.order, blockB)).status).toBe(502);
+
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(order.expiresAt + 1);
+    fail = false;
+    expect((await pay(env, order.order, blockA)).status).toBe(200);
+
+    // 兌換期限過後：未成功兌換的 block 不再受理；已兌換的 block 在占位清除後仍不能再支付。
+    clock.mockReturnValue(now + NANO_REDEEM_WINDOW_MS + 61_000);
+    await namespace.runAlarm(createHash("sha256").update(`nano:block:${blockA}`).digest("hex"));
+    for (const block of [blockA, blockB]) {
+      const response = await pay(env, order.order, block);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: "INVALID_PAYMENT" });
+    }
+    const fresh = await challenge(env);
+    expect((await pay(env, fresh.order, blockA)).status).toBe(400);
+    expect(core.fetch).toHaveBeenCalledTimes(3);
   });
 
   it("節點錯誤、連線失敗或轉址回 502，不跟隨轉址也不進入 core", async () => {

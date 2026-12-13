@@ -16,8 +16,11 @@ const RAW_PER_XNO = 10n ** 30n;
 // 訂單標記：報價的最低 12 位 raw 是每張訂單隨機產生的標記（價值低於 10^-18 XNO），
 // 讓鏈上公開的 send block 只能對應簽發給付款者的那張訂單，旁觀者無法搶先認領。
 const ORDER_TAG_MODULUS = 10n ** 12n;
-// 訂單效期：報價自簽發起凍結 15 分鐘；claim TTL 為訂單到期後 60 秒，低於 DO 的 1 小時上限。
+// 訂單效期：報價自簽發起凍結 15 分鐘（付款期限）。
 export const NANO_ORDER_TTL_MS = 900_000;
+// 兌換期限：自簽發起 58 分鐘內，已付款的 block 可兌換一次成功查核（含 core 失敗後重試）；
+// 鏈上付款無法自動退款，因此兌換期限長於付款期限。claim TTL 為兌換期限後 60 秒，低於 DO 的 1 小時上限。
+export const NANO_REDEEM_WINDOW_MS = 3_480_000;
 const CLAIM_GRACE_MS = 60_000;
 const ORDER_DOMAIN = "fact-check-api:nano-order:v1";
 const MAX_HEADER_LENGTH = 4_096;
@@ -165,6 +168,7 @@ export async function issueNanoOrder(
       account: order.account,
       amount,
       expiresAt: order.exp,
+      redeemBy: order.iat + NANO_REDEEM_WINDOW_MS,
       order: token,
       uri: `nano:${order.account}?amount=${amount}`,
     }),
@@ -173,6 +177,14 @@ export async function issueNanoOrder(
 
 function invalidPayment(message: string): ApiError {
   return new ApiError("INVALID_PAYMENT", message, 400);
+}
+
+function redeemDeadline(order: NanoOrder): number {
+  return order.iat + NANO_REDEEM_WINDOW_MS;
+}
+
+function orderExpired(): ApiError {
+  return invalidPayment("Nano 訂單已超過兌換期限，請重新取得付款要求。");
 }
 
 async function verifyOrder(configuration: NanoConfiguration, token: string): Promise<NanoOrder> {
@@ -206,7 +218,7 @@ async function verifyOrder(configuration: NanoConfiguration, token: string): Pro
   ) {
     throw invalidPayment("Nano 訂單內容不正確。");
   }
-  if (order.exp <= Date.now()) throw invalidPayment("Nano 訂單已過期，請重新取得付款要求。");
+  if (redeemDeadline(order as NanoOrder) <= Date.now()) throw orderExpired();
   return order as NanoOrder;
 }
 
@@ -316,7 +328,8 @@ async function claimRequest(
 }
 
 // Nano 付款流程：訂單簽章 → block_info 驗證 → block hash 原子占位 → core。
-// core 回 >=400 或拋例外時釋放占位，付款者可在訂單效期內以同一 block 重試。
+// core 回 >=400 或拋例外時釋放占位，付款者可在兌換期限內以同一 block 重試。
+// 成功後占位保留至兌換期限後 60 秒，期限過後訂單本身已失效，同一 block 不能再支付。
 export async function nanoPayment(
   c: Context<ApiEnv>,
   next: () => Promise<void>,
@@ -328,7 +341,7 @@ export async function nanoPayment(
   const proof = decodePaymentHeader(header);
   const order = await verifyOrder(configuration, proof.order);
   const amount = await verifyBlock(configuration, order, proof.block);
-  if (order.exp <= Date.now()) throw invalidPayment("Nano 訂單已過期，請重新取得付款要求。");
+  if (redeemDeadline(order) <= Date.now()) throw orderExpired();
 
   const key = await blockKey(proof.block);
   const reservationId = crypto.randomUUID();
@@ -339,7 +352,7 @@ export async function nanoPayment(
       authorizationKey: key,
       reservationId,
       amount,
-      expiresAt: order.exp + CLAIM_GRACE_MS,
+      expiresAt: redeemDeadline(order) + CLAIM_GRACE_MS,
     });
     if (typeof result.reserved !== "boolean") throw new Error("付款 claim 回應格式不正確。");
   } catch {

@@ -134,7 +134,9 @@ Nano 是 x402 之外的選用付款 scheme，預設停用：`NANO_RECEIVE_ADDRES
 | `NANO_ORDER_SECRET`      | 訂單 HMAC 金鑰（Worker secret，至少 32 字元）                         |
 | `NANO_RPC_ALLOW_PRIVATE` | 設為 `true` 才允許 HTTP、loopback／內網節點並跟隨轉址（例如自架節點） |
 
-啟用後，402 回應另附 `NANO-PAYMENT-REQUIRED`（base64 JSON：`account`、`amount`（raw）、`expiresAt`、`order`、`uri`）。報價在簽發時凍結於 HMAC 簽章的訂單內，效期 15 分鐘；金額最低 12 位 raw 是每張訂單的隨機標記（低於 10^-18 XNO）。付款者送出 send block 後，以 `NANO-PAYMENT: base64({"order": "...", "block": "<hash>"})` 重試同一請求。服務以節點的 `block_info` 確認 block 已確認、為 state `send`、`link_as_account` 等於收款地址，且金額（BigInt raw）不低於報價並與訂單標記相符；低於報價一律拒絕，超付在標記相符時接受，超付部分不退款。通過後以 `PAYMENT_CLAIM_DO` 對 `nano:block:<hash>` 原子占位，同一 block 只能支付一次查核；core 回 `>=400` 時釋放占位，可在訂單效期內以同一 block 重試。成功回應附 `NANO-PAYMENT-RESPONSE`。`NANO-PAYMENT` 不可與 `PAYMENT-SIGNATURE`／`X-PAYMENT` 同時提供。
+啟用後，402 回應另附 `NANO-PAYMENT-REQUIRED`（base64 JSON：`account`、`amount`（raw）、`expiresAt`、`redeemBy`、`order`、`uri`）。報價在簽發時凍結於 HMAC 簽章的訂單內，付款期限（`expiresAt`）15 分鐘；金額最低 12 位 raw 是每張訂單的隨機標記（低於 10^-18 XNO）。付款者送出 send block 後，以 `NANO-PAYMENT: base64({"order": "...", "block": "<hash>"})` 重試同一請求。服務以節點的 `block_info` 確認 block 已確認、為 state `send`、`link_as_account` 等於收款地址，且金額（BigInt raw）不低於報價並與訂單標記相符；低於報價一律拒絕，超付在標記相符時接受，超付部分不退款。通過後以 `PAYMENT_CLAIM_DO` 對 `nano:block:<hash>` 原子占位，同一 block 只能支付一次查核。成功回應附 `NANO-PAYMENT-RESPONSE`。
+
+付款已確認但查核失敗時：core 回 `>=400`、拋例外或逾時都會釋放占位，不視為已兌換；付款者以相同 `NANO-PAYMENT` 重試即可，不需再付款。重試的期限是兌換期限（`redeemBy`，訂單簽發後 58 分鐘），即使付款期限已過也受理；超過兌換期限後，該 block 不再受理。成功兌換後占位保留至兌換期限後 60 秒，之後訂單本身已失效，同一 block 仍不能再支付。若 Worker 在查核途中中斷而無法釋放占位，該 block 會鎖定至兌換期限後失效。Nano 鏈上付款無法由本服務自動退款；未兌換的付款是否處理由營運者自行決定。`NANO-PAYMENT` 不可與 `PAYMENT-SIGNATURE`／`X-PAYMENT` 同時提供。
 
 ### 定價與設定
 
