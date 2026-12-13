@@ -45,6 +45,10 @@ facilitator 回非 JSON 錯誤本文或回應不符合 schema 時，SDK 會把�
 
 付費端點 CORS 固定回 `Access-Control-Allow-Origin: *`，預檢允許 `Content-Type`、`PAYMENT-SIGNATURE`、`X-PAYMENT`，並 expose `PAYMENT-REQUIRED`、`PAYMENT-RESPONSE`、`X-Request-Id`、`Cache-Control`。不設 cookie 或 JWT 通行證。
 
+## 選用 Nano 付款
+
+`middleware/nano.ts` 提供 Nano（XNO）第二種付款 scheme，只在設定 `NANO_*` 時啟用，未設定時 `nanoConfiguration()` 回 `undefined`，x402 流程不變。順序為 `HMAC 訂單驗證 → block_info 驗證 → nano:block:<hash> 原子占位（PaymentClaimDO /reserve）→ core → 失敗時 /release`。訂單為 HMAC-SHA256 簽章的 JSON（網域標籤 `fact-check-api:nano-order:v1`），內含凍結的 raw 報價、收款地址與到期時間；claim key 前綴 `nano:block:` 與 EIP-3009 的 `eip3009:` 分開。`NANO_RPC_URL` 預設只允許公開 HTTPS 主機且 `redirect: "manual"`，`NANO_RPC_ALLOW_PRIVATE=true` 才放寬。所有金額以 BigInt raw 計算。
+
 ## core proxy
 
 `POST /api/fact-check` 只轉送 `{ text, url? }` JSON；`GET /api/fact-check?text=...&url=...` 會先解析並驗證 query，再建立新的 POST JSON request 給 core。呼叫端的 HTTP 方法不會原樣傳給 core，core 一律收到 `POST /fact-check`。proxy 以 `new Response(upstream.body, upstream)` 保留上游狀態、本文串流與標頭，建立可變的 headers，供 x402 SDK 與 CORS 安全調整；不預先讀取、緩衝或 tee 本文。這可避免 SDK 修改 service binding 的不可變 headers 時，把 core 的 `502` 錯誤意外轉成 `500` 並覆蓋本文。

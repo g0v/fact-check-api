@@ -122,6 +122,20 @@ Coinbase CDP 認證使用 `jose`，依 CDP 規格為
 
 付費端點提供寬鬆瀏覽器 CORS：`Access-Control-Allow-Origin: *`，預檢允許 `Content-Type`、`PAYMENT-SIGNATURE` 與 `X-PAYMENT`，並 expose `PAYMENT-REQUIRED`、`PAYMENT-RESPONSE`、`X-Request-Id` 與 `Cache-Control`。
 
+### 選用 Nano（XNO）付款
+
+Nano 是 x402 之外的選用付款 scheme，預設停用：`NANO_RECEIVE_ADDRESS`、`NANO_RPC_URL`、`NANO_PRICE`、`NANO_ORDER_SECRET` 全部未設定時，回應、CORS 與付款流程與原本完全相同；只設定其中一部分時，付費 GET／POST 回 `500 INTERNAL_ERROR`，不會以不完整設定放行。
+
+| 變數                     | 說明                                                                  |
+| ------------------------ | --------------------------------------------------------------------- |
+| `NANO_RECEIVE_ADDRESS`   | 公開收款地址（`nano_…`）                                              |
+| `NANO_RPC_URL`           | 營運者自選的 Nano 節點 RPC；預設只接受公開 HTTPS 主機，不跟隨轉址     |
+| `NANO_PRICE`             | 每次呼叫的 XNO 價格（十進位字串，例如 `0.01`）                        |
+| `NANO_ORDER_SECRET`      | 訂單 HMAC 金鑰（Worker secret，至少 32 字元）                         |
+| `NANO_RPC_ALLOW_PRIVATE` | 設為 `true` 才允許 HTTP、loopback／內網節點並跟隨轉址（例如自架節點） |
+
+啟用後，402 回應另附 `NANO-PAYMENT-REQUIRED`（base64 JSON：`account`、`amount`（raw）、`expiresAt`、`order`、`uri`）。報價在簽發時凍結於 HMAC 簽章的訂單內，效期 15 分鐘；金額最低 12 位 raw 是每張訂單的隨機標記（低於 10^-18 XNO）。付款者送出 send block 後，以 `NANO-PAYMENT: base64({"order": "...", "block": "<hash>"})` 重試同一請求。服務以節點的 `block_info` 確認 block 已確認、為 state `send`、`link_as_account` 等於收款地址，且金額（BigInt raw）不低於報價並與訂單標記相符；低於報價一律拒絕，超付在標記相符時接受，超付部分不退款。通過後以 `PAYMENT_CLAIM_DO` 對 `nano:block:<hash>` 原子占位，同一 block 只能支付一次查核；core 回 `>=400` 時釋放占位，可在訂單效期內以同一 block 重試。成功回應附 `NANO-PAYMENT-RESPONSE`。`NANO-PAYMENT` 不可與 `PAYMENT-SIGNATURE`／`X-PAYMENT` 同時提供。
+
 ### 定價與設定
 
 以下為 `wrangler.jsonc` 的正式設定，可由 Worker vars 切換；不是 production code 的 runtime fallback。`PAY_TO`、`X402_NETWORK`、`X402_PRICE`、`FACILITATOR_URL` 必須明確提供，未設定、空字串或純空白時，付費 GET／POST 回 `500 INTERNAL_ERROR`，不產生付款要求，也不呼叫 facilitator 或 core；不會自動降級到測試網。

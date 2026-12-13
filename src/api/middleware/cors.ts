@@ -1,5 +1,6 @@
 import type { Context, MiddlewareHandler } from "hono";
 import type { ApiEnv } from "../types/fact-check";
+import { isNanoConfigured } from "./nano";
 
 // 本站正式網域與呼叫本 API 的前端網域；兩者不同源，跨來源呼叫需要授權標頭。
 const ALLOWED_PRODUCTION_ORIGINS = ["https://check.vtaiwan.tw", "https://civic.vtaiwan.tw"];
@@ -41,12 +42,19 @@ export function setFactCheckCors(c: Context<ApiEnv>) {
 }
 
 export function setPaidFactCheckCors(c: Context<ApiEnv>) {
+  // 只有設定 Nano 付款時才開放 Nano 標頭，未設定的部署維持原本 CORS。
+  const nano = c.env ? isNanoConfigured(c.env) : false;
   c.header("Access-Control-Allow-Origin", "*");
   c.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  c.header("Access-Control-Allow-Headers", "Content-Type, PAYMENT-SIGNATURE, X-PAYMENT");
+  c.header(
+    "Access-Control-Allow-Headers",
+    `Content-Type, PAYMENT-SIGNATURE, X-PAYMENT${nano ? ", NANO-PAYMENT" : ""}`,
+  );
   c.header(
     "Access-Control-Expose-Headers",
-    "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-Request-Id, Cache-Control",
+    `PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-Request-Id, Cache-Control${
+      nano ? ", NANO-PAYMENT-REQUIRED, NANO-PAYMENT-RESPONSE" : ""
+    }`,
   );
 }
 

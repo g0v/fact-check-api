@@ -8,6 +8,13 @@ import type { MiddlewareHandler } from "hono";
 import type { ApiBindings, ApiEnv } from "../types/fact-check";
 import { claimVerifiedPayment, type ClaimedPayment } from "./payment-claim";
 import { ApiError } from "../utils/errors";
+import {
+  NANO_PAYMENT_HEADER,
+  NANO_PAYMENT_REQUIRED_HEADER,
+  issueNanoOrder,
+  nanoConfiguration,
+  nanoPayment,
+} from "./nano";
 
 const DESCRIPTION = (payTo: string, network: string, price: string) =>
   `這是 fact-check-api 的付費查核 API。每次呼叫收取 ${price} USDC，請將款項支付至 ${payTo}，使用 ${network} 網路。本 API 僅支援 x402 v2：收到 402 回應後，依 PAYMENT-REQUIRED 內容產生 PAYMENT-SIGNATURE，或以 X-PAYMENT 作為同一 v2 payload 的替代標頭，並以相同請求重試。`;
@@ -229,6 +236,15 @@ export const x402PaymentMiddleware: MiddlewareHandler<ApiEnv> = async (c, next) 
     return c.body(null, 405);
   }
   if (c.req.method === "OPTIONS") return next();
+  // Nano 為選用的第二種付款 scheme；未設定 NANO_* 時為 undefined，以下流程與原本相同。
+  const nano = nanoConfiguration(c.env);
+  const nanoHeader = c.req.header(NANO_PAYMENT_HEADER);
+  if (nano && nanoHeader) {
+    if (c.req.header("PAYMENT-SIGNATURE") || c.req.header("X-PAYMENT")) {
+      throw new ApiError("INVALID_PAYMENT", "NANO-PAYMENT 不可與 x402 付款標頭同時提供。", 400);
+    }
+    return nanoPayment(c, next, nano, nanoHeader);
+  }
   const { middleware, client } = paymentConfiguration(c.env);
   const paymentSignature = c.req.header("PAYMENT-SIGNATURE");
   const xPayment = c.req.header("X-PAYMENT");
@@ -248,6 +264,16 @@ export const x402PaymentMiddleware: MiddlewareHandler<ApiEnv> = async (c, next) 
     });
     await next();
   });
+  if (nano) {
+    const response = result instanceof Response ? result : c.res;
+    if (response.status === 402) {
+      // 在 x402 的 402 回應附上 Nano 訂單；報價於此凍結並由 HMAC 簽章綁定。
+      const headers = new Headers(response.headers);
+      headers.set(NANO_PAYMENT_REQUIRED_HEADER, await issueNanoOrder(nano));
+      c.res = new Response(response.body, { status: 402, headers });
+      return c.res;
+    }
+  }
   if (claim && c.res.status < 400) {
     try {
       // SDK 僅在結算成功後產生成功回應；占位必須涵蓋 core、本文讀取與完整 settle。

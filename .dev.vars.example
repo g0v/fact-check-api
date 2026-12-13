@@ -10,3 +10,9 @@ FACILITATOR_URL=https://www.x402.org/facilitator
 
 # 只有其他 facilitator 明確提供固定 Bearer token 時才使用；不要與 CDP keys 同時設定。
 # FACILITATOR_AUTH_TOKEN=your-facilitator-auth-token
+
+# 選用 Nano（XNO）付款；四項全部設定才啟用，全部未設定時停用。
+# NANO_RECEIVE_ADDRESS=your-nano-receive-address
+# NANO_RPC_URL=https://your-nano-node.example/rpc
+# NANO_PRICE=0.01
+# NANO_ORDER_SECRET=your-nano-order-secret-at-least-32-chars

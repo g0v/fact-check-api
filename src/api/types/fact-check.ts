@@ -19,6 +19,13 @@ export type ApiBindings = {
   FACILITATOR_AUTH_TOKEN?: string;
   CDP_API_KEY_ID?: string;
   CDP_API_KEY_SECRET?: string;
+  // 選用 Nano（XNO）付款；四項須同時設定才啟用，全部未設定時停用。
+  NANO_RECEIVE_ADDRESS?: string;
+  NANO_RPC_URL?: string;
+  NANO_PRICE?: string;
+  NANO_ORDER_SECRET?: string;
+  // 設為 "true" 才允許 NANO_RPC_URL 使用 HTTP、內網／loopback 主機並跟隨轉址。
+  NANO_RPC_ALLOW_PRIVATE?: string;
   PAYMENT_CLAIM_DO?: DurableObjectNamespaceLike;
   RATE_LIMITER?: {
     limit(options: { key: string }): Promise<{ success: boolean }>;
